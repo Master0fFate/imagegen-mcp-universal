@@ -3,7 +3,7 @@ use serde_json::{Map, Value};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
-pub const NO_BACKEND: &str = "No image backend is configured. Run /imagegen-cc:setup to add a local model or an API.";
+pub const NO_BACKEND: &str = "No image backend is configured. Call open_setup or run `imagegen-mcp-universal setup` to add a model, ComfyUI or an API.";
 
 #[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Debug, Default)]
 #[serde(rename_all = "lowercase")]

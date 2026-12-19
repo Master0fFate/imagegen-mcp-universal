@@ -1,14 +1,15 @@
 ---
 name: imagegen
-description: Generate or edit raster images (photos, illustrations, concept art, textures, icons, mockup assets, placeholders) with the user's own image model. Use when the user asks to create, draw, render, generate, redo, or edit a picture or image, or when a task needs a real bitmap asset.
+description: Inspect, generate or edit raster images (photos, illustrations, concept art, textures, icons, mockup assets, placeholders) with the user's own image model. Use when the user asks to create, draw, render, generate, redo, or edit a picture or image, or when a task needs a real bitmap asset.
 ---
 
-# Image generation
+# Image inspection and generation
 
-Tools from the `imagegen-cc` MCP server:
+Tools from the `imagegen-mcp-universal` MCP server:
 
 | Tool | Use |
 |---|---|
+| `view_image` | Inspect an existing local image without a generation backend |
 | `generate_image` | New image from a text prompt |
 | `edit_image` | Change an existing image, or make a new image from reference images |
 | `list_backends` | See which models or APIs are configured and where files are saved |
@@ -19,11 +20,15 @@ Tools from the `imagegen-cc` MCP server:
 - Diagrams, charts, flowcharts, UI layouts: write SVG, HTML, or Mermaid instead.
 - Simple icons or logos that must stay sharp at every size: write SVG.
 
-## Steps
+## Inspection
+
+Use `view_image` with the absolute path. Interpret the returned preview only if the client makes it available. Do not generate or edit an image just to inspect it.
+
+## Generation
 
 1. Write one full prompt (section below). Do not ask the user to write it.
 2. Call `generate_image`. Set `width`/`height` only when the use needs a shape (hero banner 1536x640, portrait 832x1216, square 1024x1024). Use multiples of 32.
-3. If the image is for the current project, set `save_to` (for example `public/images/` or `assets/hero.png`).
+3. If the image is for the current project, set `save_to` to an absolute project path. Relative paths use the server working directory.
 4. Look at the returned preview. If it misses the request, fix the prompt and call again. At most two retries without asking the user.
 5. Tell the user the file path. Do not paste base64.
 

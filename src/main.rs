@@ -23,21 +23,24 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 use std::sync::Arc;
 
-const USAGE: &str = "imagegen-cc                                        run the MCP server (stdio)
-imagegen-cc setup [--no-open]                      open the setup dashboard
-imagegen-cc hw                                     detected hardware and which models fit
-imagegen-cc catalog                                available local models
-imagegen-cc engine install [auto|rocm|cuda|vulkan|metal|cpu]
-imagegen-cc engine devices
-imagegen-cc local add <name> <recipe> [--variant v] [--link role=path]... [--search dir]... [--engine kind]
-imagegen-cc comfyui add <name> <base_url> <api-workflow.json> [--set key=value]...
-imagegen-cc backend set <name> <openai|sdcpp> <base_url> [model]
-imagegen-cc backend remove <name>
-imagegen-cc backend default <name>
-imagegen-cc key set <backend>                      reads the key from stdin
-imagegen-cc key delete <backend>
-imagegen-cc key purge                              delete all keys and the master key
-imagegen-cc paths";
+const USAGE: &str = "Usage: imagegen-mcp-universal [command]
+
+With no command, run the MCP server over stdio.
+
+  setup [--no-open]                      open the setup dashboard
+  hw                                     detected hardware and which models fit
+  catalog                                available local models
+  engine install [auto|rocm|cuda|vulkan|metal|cpu]
+  engine devices
+  local add <name> <recipe> [--variant v] [--link role=path]... [--search dir]... [--engine kind]
+  comfyui add <name> <base_url> <api-workflow.json> [--set key=value]...
+  backend set <name> <openai|sdcpp> <base_url> [model]
+  backend remove <name>
+  backend default <name>
+  key set <backend>                      reads the key from stdin
+  key delete <backend>
+  key purge                              delete all keys and the master key
+  paths";
 
 type Flags<'a> = BTreeMap<&'a str, Vec<&'a str>>;
 
@@ -88,6 +91,8 @@ pub(crate) fn prune_models(cfg: &Config) {
 async fn cli(args: &[String]) -> Result<String, String> {
     let a: Vec<&str> = args.iter().map(String::as_str).collect();
     match a.as_slice() {
+        ["--help" | "-h"] => Ok(USAGE.into()),
+        ["--version" | "-V"] => Ok(concat!(env!("CARGO_PKG_NAME"), " ", env!("CARGO_PKG_VERSION")).into()),
         ["setup", rest @ ..] => {
             let url = dashboard::start().await?;
             println!("{url}");

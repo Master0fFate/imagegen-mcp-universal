@@ -1,11 +1,11 @@
 ---
 name: setup
-description: Open the imagegen-cc setup dashboard to install a local image model, connect an image API, or connect ComfyUI. Use when the user runs /imagegen-cc:setup or asks to set up, change, test, or remove image generation.
+description: Open the ImageGen MCP setup dashboard to install a local image model, connect an image API, or connect ComfyUI. Use when the user runs /imagegen-mcp-universal:setup or asks to set up, change, test, or remove image generation.
 ---
 
 # Image generation setup
 
-1. Call the `open_setup` tool from the `imagegen-cc` MCP server.
+1. Call the `open_setup` tool from the `imagegen-mcp-universal` MCP server.
 2. Tell the user, in one or two sentences, that the dashboard is open in their browser and that they can:
    - install a model that fits their graphics card (the best fit is highlighted),
    - point it at a folder of model files they already have,

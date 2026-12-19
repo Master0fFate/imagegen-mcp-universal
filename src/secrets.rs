@@ -7,7 +7,10 @@ use std::path::PathBuf;
 const MASTER: &str = "master-key";
 
 fn service() -> String {
-    std::env::var("IMAGEGEN_CC_KEYRING_SERVICE").ok().filter(|s| !s.is_empty()).unwrap_or_else(|| "imagegen-cc".into())
+    ["IMAGEGEN_KEYRING_SERVICE", "IMAGEGEN_CC_KEYRING_SERVICE"]
+        .into_iter()
+        .find_map(|k| std::env::var(k).ok().filter(|s| !s.is_empty()))
+        .unwrap_or_else(|| "imagegen-cc".into())
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -116,10 +119,11 @@ fn plain_items(v: Vault) -> BTreeMap<String, String> {
     v.items.iter().filter_map(|(n, c)| open(&k, n, c).map(|p| (n.clone(), p))).collect()
 }
 
+pub fn api_key() -> Option<String> {
+    ["IMAGEGEN_API_KEY", "IMAGEGEN_CC_API_KEY"].into_iter().find_map(|k| std::env::var(k).ok().filter(|s| !s.is_empty()))
+}
+
 pub fn get(name: &str) -> Option<String> {
-    if let Some(v) = std::env::var("IMAGEGEN_CC_API_KEY").ok().filter(|v| !v.is_empty()) {
-        return Some(v);
-    }
     let v = read();
     let c = v.items.get(name)?;
     if v.enc { open(&master(false)?, name, c) } else { Some(c.clone()) }

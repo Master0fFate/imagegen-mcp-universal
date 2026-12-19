@@ -386,7 +386,7 @@ impl Manager {
         let kind = b.engine.as_deref().and_then(EngineKind::parse).ok_or("local backend has no engine set; run setup again")?;
         for (role, p) in &b.files {
             if !p.is_file() {
-                return Err(format!("Model file for '{role}' is missing: {}. Run /imagegen-cc:setup to repair", p.display()));
+                return Err(format!("Model file for '{role}' is missing: {}. Call open_setup or run `imagegen-mcp-universal setup` to repair", p.display()));
             }
         }
         let key = serde_json::json!([kind, &b.files, &b.args]).to_string();

@@ -6,7 +6,7 @@ use std::sync::{Arc, Mutex};
 use rmcp::{
     ErrorData, Peer, RoleServer, ServerHandler,
     handler::server::{router::tool::ToolRouter, wrapper::Parameters},
-    model::{CallToolResult, ContentBlock, ProgressNotificationParam, RequestMetaObject, ServerCapabilities, ServerConfig},
+    model::{CallToolResult, ContentBlock, Implementation, ProgressNotificationParam, RequestMetaObject, ServerCapabilities, ServerConfig},
     tool, tool_handler, tool_router,
 };
 use serde::Deserialize;
@@ -15,7 +15,13 @@ use std::future::Future;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
-const INSTRUCTIONS: &str = "Generates and edits raster images with the user's configured image model (local or API). Use generate_image for new pictures and edit_image to change existing ones. Results are saved to disk and returned as a small preview. Use save_to when the image belongs in the current project.";
+const INSTRUCTIONS: &str = "Use view_image to inspect local images without a backend, generate_image for new pictures and edit_image to change existing ones. Generation and edits save files and return paths and previews. Prefer absolute paths for inputs and save_to. Call list_backends to check configuration and open_setup to configure generation. Never ask for API keys in chat.";
+
+#[derive(Deserialize, schemars::JsonSchema)]
+pub struct ViewArgs {
+    #[schemars(description = "Local PNG, JPEG or WebP path. Prefer an absolute path")]
+    pub path: PathBuf,
+}
 
 #[derive(Deserialize, schemars::JsonSchema)]
 pub struct GenerateArgs {
@@ -43,7 +49,7 @@ pub struct Opts {
     pub guidance: Option<f32>,
     #[schemars(description = "Backend name. Omit to use the default backend")]
     pub backend: Option<String>,
-    #[schemars(description = "Also copy the result into the project: a folder (ends with /) or a file path. Relative to the project root")]
+    #[schemars(description = "Also copy the result to a folder (ends with /) or file path. Prefer absolute paths; relative paths use the server working directory")]
     pub save_to: Option<String>,
     #[schemars(description = "Advanced: extra provider-specific request fields")]
     pub params: Option<Map<String, Value>>,
@@ -148,11 +154,11 @@ async fn finish(cfg: Config, name: String, prompt: String, save_to: Option<Strin
     let job = tokio::task::spawn_blocking(move || {
         let files = output::save(&root, &prompt, &images).map_err(|e| format!("Cannot save to {}: {e}", root.display()))?;
         let copies = match &save_to {
-            Some(t) => output::copy_to(t, &files).map_err(|e| format!("Saved to {}, but copy to '{t}' failed: {e}", root.display()))?,
+            Some(t) => output::copy_to(t, &files, &images).map_err(|e| format!("Saved to {}, but copy to '{t}' failed: {e}", root.display()))?,
             None => Vec::new(),
         };
         let previews: Vec<Option<String>> = std::thread::scope(|s| {
-            let hs: Vec<_> = images.iter().map(|b| s.spawn(move || output::preview(b))).collect();
+            let hs: Vec<_> = images.iter().map(|b| s.spawn(move || output::preview(b, output::PREVIEW_MAX).ok().map(|p| p.jpeg))).collect();
             hs.into_iter().map(|h| h.join().ok().flatten()).collect()
         });
         Ok::<_, String>((files, copies, previews))
@@ -224,7 +230,23 @@ impl Server {
         }
     }
 
-    #[tool(description = "Open the imagegen-cc setup dashboard in the user's browser to add a local model, an image API, or ComfyUI. Use when no backend is configured or the user asks to set up or change image generation")]
+    #[tool(description = "Inspect a local PNG, JPEG or WebP. Returns original dimensions and a JPEG preview up to 1536 pixels for vision-capable clients. No image backend required")]
+    async fn view_image(&self, Parameters(a): Parameters<ViewArgs>) -> Result<CallToolResult, ErrorData> {
+        let bytes = match backend::read_input_image(&a.path).await {
+            Ok(bytes) => bytes,
+            Err(e) => return fail(e),
+        };
+        let format = output::ext_of(&bytes);
+        let preview = match tokio::task::spawn_blocking(move || output::preview(&bytes, 1536)).await {
+            Ok(Ok(p)) => p,
+            Ok(Err(e)) => return fail(format!("Cannot decode {}: {e}", a.path.display())),
+            Err(e) => return fail(format!("Cannot create preview: {e}")),
+        };
+        let info = json!({ "path": a.path, "format": format, "width": preview.width, "height": preview.height });
+        Ok(CallToolResult::success(vec![ContentBlock::text(info.to_string()), ContentBlock::image(preview.jpeg, "image/jpeg")]))
+    }
+
+    #[tool(description = "Open the setup dashboard in the user's browser to add a local model, an image API, or ComfyUI. Use when no backend is configured or the user asks to set up or change image generation")]
     async fn open_setup(&self) -> Result<CallToolResult, ErrorData> {
         match crate::dashboard::start().await {
             Ok(url) => {
@@ -246,7 +268,7 @@ impl Server {
             Ok(c) => c,
             Err(e) => return fail(e),
         };
-        let env_key = std::env::var("IMAGEGEN_CC_API_KEY").is_ok_and(|v| !v.is_empty());
+        let env_key = crate::secrets::api_key().is_some();
         let backends: Map<String, Value> = cfg
             .backends
             .iter()
@@ -282,6 +304,8 @@ impl Server {
 #[tool_handler]
 impl ServerHandler for Server {
     fn get_info(&self) -> ServerConfig {
-        ServerConfig::new(ServerCapabilities::builder().enable_tools().build()).with_instructions(INSTRUCTIONS)
+        ServerConfig::new(ServerCapabilities::builder().enable_tools().build())
+            .with_server_info(Implementation::new(env!("CARGO_PKG_NAME"), env!("CARGO_PKG_VERSION")))
+            .with_instructions(INSTRUCTIONS)
     }
 }

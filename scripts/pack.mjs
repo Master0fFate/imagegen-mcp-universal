@@ -5,22 +5,29 @@ import { crc32, deflateRawSync } from "node:zlib";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const dist = join(root, "dist");
-const out = join(dist, "imagegen-cc");
-const version = /^version\s*=\s*"([^"]+)"/m.exec(readFileSync(join(root, "Cargo.toml"), "utf8"))[1];
+const cargo = readFileSync(join(root, "Cargo.toml"), "utf8");
+const name = /^name\s*=\s*"([^"]+)"/m.exec(cargo)[1];
+const version = /^version\s*=\s*"([^"]+)"/m.exec(cargo)[1];
+const out = join(dist, name);
 
 const candidates = {
   win32: [
-    ["target/x86_64-pc-windows-msvc/release/imagegen-cc.exe", "server/imagegen-cc.exe"],
-    ["target/release/imagegen-cc.exe", "server/imagegen-cc.exe"],
+    [`target/x86_64-pc-windows-msvc/release/${name}.exe`, `server/${name}.exe`],
+    [`target/release/${name}.exe`, `server/${name}.exe`],
   ],
   darwin: [
-    ["target/universal-apple-darwin/release/imagegen-cc", "server/imagegen-cc"],
+    [`target/universal-apple-darwin/release/${name}`, `server/${name}`],
   ],
   linux: [
-    ["target/x86_64-unknown-linux-musl/release/imagegen-cc", "server/imagegen-cc-x86_64"],
-    ["target/aarch64-unknown-linux-musl/release/imagegen-cc", "server/imagegen-cc-aarch64"],
+    [`target/x86_64-unknown-linux-musl/release/${name}`, `server/${name}-x86_64`],
+    [`target/aarch64-unknown-linux-musl/release/${name}`, `server/${name}-aarch64`],
   ],
 };
+
+const native = `target/release/${name}`;
+const arch = { x64: "x86_64", arm64: "aarch64" }[process.arch];
+if (process.platform === "linux" && arch) candidates.linux.push([native, `server/${name}-${arch}`]);
+if (process.platform === "darwin") candidates.darwin.push([native, `server/${name}`]);
 
 const files = new Map();
 const platforms = [];
@@ -41,22 +48,21 @@ if (platforms.length === 0) {
 }
 
 const overrides = {};
-if (platforms.includes("win32")) overrides.win32 = { command: "${__dirname}/server/imagegen-cc.exe" };
+if (platforms.includes("win32")) overrides.win32 = { command: `\${__dirname}/server/${name}.exe` };
 if (platforms.includes("linux")) overrides.linux = { command: "/bin/sh", args: ["${__dirname}/server/launch.sh"] };
 
 const manifest = {
   manifest_version: "0.3",
-  name: "imagegen-cc",
+  name,
   version,
-  description: "Image generation and editing for Claude Code",
-  author: { name: "imagegen-cc" },
+  description: "View, generate and edit images over MCP with local models, ComfyUI or image APIs",
+  author: { name: "Master0fFate" },
   server: {
     type: "binary",
-    entry_point: "server/imagegen-cc",
+    entry_point: files.has(`server/${name}`) ? `server/${name}` : files.keys().next().value,
     mcp_config: {
-      command: "${__dirname}/server/imagegen-cc",
+      command: `\${__dirname}/server/${name}`,
       args: [],
-      env: { IMAGEGEN_CC_DATA: "${CLAUDE_PLUGIN_DATA}" },
       platform_overrides: overrides,
     },
   },
@@ -113,17 +119,29 @@ rmSync(dist, { recursive: true, force: true });
 cpSync(join(root, "plugin"), out, { recursive: true });
 const pj = join(out, ".claude-plugin/plugin.json");
 const remote = process.env.MCPB_URL;
-writeFileSync(pj, JSON.stringify({ ...JSON.parse(readFileSync(pj, "utf8")), version, mcpServers: remote || "./servers/imagegen-cc.mcpb" }, null, 2) + "\n");
+writeFileSync(pj, JSON.stringify({ ...JSON.parse(readFileSync(pj, "utf8")), version, mcpServers: remote || `./servers/${name}.mcpb` }, null, 2) + "\n");
 const bundle = zip(files);
 mkdirSync(join(dist, "release"), { recursive: true });
-writeFileSync(join(dist, "release/imagegen-cc.mcpb"), bundle);
+writeFileSync(join(dist, `release/${name}.mcpb`), bundle);
+for (const [platform, entry] of [
+  ["windows-x64", `${name}.exe`],
+  ["macos", name],
+  ["linux-x64", `${name}-x86_64`],
+  ["linux-arm64", `${name}-aarch64`],
+]) {
+  const binary = files.get(`server/${entry}`);
+  if (!binary) continue;
+  const filename = entry.endsWith(".exe") ? entry : name;
+  const archive = zip(new Map([[filename, binary], ["LICENSE", { data: readFileSync(join(root, "LICENSE")), exec: false }]]));
+  writeFileSync(join(dist, `release/${name}-${platform}.zip`), archive);
+}
 if (!remote) {
   mkdirSync(join(out, "servers"), { recursive: true });
-  writeFileSync(join(out, "servers/imagegen-cc.mcpb"), bundle);
+  writeFileSync(join(out, `servers/${name}.mcpb`), bundle);
 }
 mkdirSync(join(dist, ".claude-plugin"), { recursive: true });
 writeFileSync(
   join(dist, ".claude-plugin/marketplace.json"),
-  JSON.stringify({ name: "imagegen-cc-local", owner: { name: "imagegen-cc" }, plugins: [{ name: "imagegen-cc", source: "./imagegen-cc", description: manifest.description }] }, null, 2) + "\n",
+  JSON.stringify({ name: `${name}-local`, owner: manifest.author, plugins: [{ name, source: `./${name}`, description: manifest.description }] }, null, 2) + "\n",
 );
-console.log(`imagegen-cc ${version}: ${platforms.join(", ")} -> ${join(out, "servers/imagegen-cc.mcpb")} (${(bundle.length / 1048576).toFixed(2)} MB)`);
+console.log(`${name} ${version}: ${platforms.join(", ")} -> ${join(dist, "release")}`);

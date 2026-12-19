@@ -34,7 +34,7 @@ fn client() -> &'static reqwest::Client {
                 let same = a.previous().last().is_some_and(|p| p.host_str() == a.url().host_str() && p.port_or_known_default() == a.url().port_or_known_default());
                 if same && a.previous().len() < 5 { a.follow() } else { a.stop() }
             }))
-            .user_agent(concat!("imagegen-cc/", env!("CARGO_PKG_VERSION")))
+            .user_agent(concat!(env!("CARGO_PKG_NAME"), "/", env!("CARGO_PKG_VERSION")))
             .build()
             .unwrap_or_default()
     })
@@ -63,8 +63,11 @@ fn endpoint(b: &Backend, path: &str) -> String {
 }
 
 fn auth(req: reqwest::RequestBuilder, name: &str, b: &Backend) -> reqwest::RequestBuilder {
-    match crate::secrets::get(name) {
-        Some(key) if !b.auth_header.is_empty() => req.header(b.auth_header.as_str(), format!("{}{key}", b.auth_prefix)),
+    if b.auth_header.is_empty() {
+        return req;
+    }
+    match crate::secrets::api_key().or_else(|| crate::secrets::get(name)) {
+        Some(key) => req.header(b.auth_header.as_str(), format!("{}{key}", b.auth_prefix)),
         _ => req,
     }
 }

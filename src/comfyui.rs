@@ -91,7 +91,7 @@ pub async fn run(name: &str, b: &Backend, g: &Gen, images: &[PathBuf]) -> Result
     substitute(&mut graph, &vars);
     let r = client()
         .post(format!("{}/prompt", base(b)))
-        .json(&json!({ "prompt": graph, "client_id": "imagegen-cc" }))
+        .json(&json!({ "prompt": graph, "client_id": env!("CARGO_PKG_NAME") }))
         .send()
         .await
         .map_err(|e| format!("Backend '{name}' is unreachable at {}: {e}", b.base_url))?;

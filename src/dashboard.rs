@@ -384,7 +384,7 @@ fn qwen_template(unet: &str, clip: &str, vae: &str) -> Value {
         "7": { "class_type": "EmptyLatentImage", "inputs": { "width": "{{width}}", "height": "{{height}}", "batch_size": "{{count}}" } },
         "8": { "class_type": "KSampler", "inputs": { "model": ["5", 0], "seed": "{{seed}}", "steps": "{{steps}}", "cfg": "{{guidance}}", "sampler_name": "er_sde", "scheduler": "beta", "positive": ["6", 0], "negative": ["6", 1], "latent_image": ["7", 0], "denoise": 1 } },
         "9": { "class_type": "VAEDecode", "inputs": { "samples": ["8", 0], "vae": ["3", 0] } },
-        "10": { "class_type": "SaveImage", "inputs": { "images": ["9", 0], "filename_prefix": "imagegen-cc" } }
+        "10": { "class_type": "SaveImage", "inputs": { "images": ["9", 0], "filename_prefix": env!("CARGO_PKG_NAME") } }
     })
 }
 
@@ -523,12 +523,7 @@ async fn uninstall(headers: HeaderMap) -> ApiResult {
         let _ = tokio::fs::remove_dir_all(crate::paths::data_dir().join(d)).await;
     }
     let _ = tokio::fs::remove_file(Config::path()).await;
-    let mut cmd = tokio::process::Command::new("claude");
-    cmd.args(["plugin", "uninstall", "imagegen-cc"]).stdin(std::process::Stdio::null()).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null());
-    #[cfg(windows)]
-    cmd.creation_flags(0x0800_0000);
-    let ran = cmd.spawn().is_ok();
-    Ok(Json(json!({ "ok": true, "plugin_uninstall_started": ran })))
+    Ok(Json(json!({ "ok": true })))
 }
 
 fn is_image(p: &std::path::Path) -> bool {

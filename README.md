@@ -1,252 +1,143 @@
-<h1 align="center">imagegen-cc</h1>
+# imagegen-mcp-universal
 
-<p align="center">
-  <strong>Image generation and editing for Claude Code.</strong><br>
-  Run models on your own GPU, use your ComfyUI, or connect any OpenAI-compatible image API.
-</p>
+A native [MCP](https://modelcontextprotocol.io/specification/2025-11-25/server/tools) server for viewing, generating and editing images. Any client that can launch a local **stdio** server can call the tools. No Python or Node.js runtime is needed.
 
-<p align="center">
-  <a href="https://github.com/Master0fFate/imagegen-cc/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/Master0fFate/imagegen-cc/actions/workflows/ci.yml/badge.svg"></a>
-  <a href="https://github.com/Master0fFate/imagegen-cc/releases"><img alt="Release" src="https://img.shields.io/github/v/release/Master0fFate/imagegen-cc?color=ededed&labelColor=111"></a>
-  <img alt="Platforms" src="https://img.shields.io/badge/platforms-Windows%20%C2%B7%20macOS%20%C2%B7%20Linux-ededed?labelColor=111">
-  <a href="LICENSE"><img alt="License" src="https://img.shields.io/badge/license-MIT-ededed?labelColor=111"></a>
-</p>
+Inspect an existing screenshot without configuring a backend. To make or edit pictures, run a model on your GPU, connect ComfyUI, or use an OpenAI-compatible image service. Full-size results stay on disk; your client gets file paths and compact JPEG previews.
 
-<p align="center">
-  <a href="#quick-start">Quick start</a> ·
-  <a href="#tutorial-your-first-picture">Tutorial</a> ·
-  <a href="#backends">Backends</a> ·
-  <a href="#local-models">Local models</a> ·
-  <a href="#privacy">Privacy</a> ·
-  <a href="#troubleshooting">Troubleshooting</a>
-</p>
+[Releases](https://github.com/Master0fFate/imagegen-mcp-universal/releases) · [Client setup](#connect-a-client) · [Tools](#tools) · [Backends](#backends) · [Build](#build-from-source)
 
-<p align="center">
-  <img src="docs/overview.png" alt="imagegen-cc setup page: GPU overview, configured backends, models that fit the card, and recent pictures" width="100%">
-</p>
-
-## Why
-
-Claude can write a landing page, but it cannot make the hero image. imagegen-cc gives it a camera. You ask for a picture in plain words; Claude writes the prompt, generates the image, looks at a preview, and saves it where your project needs it.
-
-- **Local first.** Runs [stable-diffusion.cpp](https://github.com/leejet/stable-diffusion.cpp) on your GPU. No Python, no CUDA toolkit, no manual setup.
-- **One-click models.** The setup page reads your hardware and offers only models that fit, with pinned checksums.
-- **Reuses what you have.** Point it at your ComfyUI `models` folder and existing files are linked, not downloaded again.
-- **Bring your own service.** Your running ComfyUI, or any OpenAI-compatible images API.
-- **Edits too.** Change colors, objects or style of an existing image, or use images as references.
-- **Clean uninstall.** Engine, downloaded models and saved keys go away with the plugin. Your pictures stay.
+![Setup dashboard showing hardware, configured backends, compatible models and recent pictures](docs/overview.png)
 
 ## Quick start
 
-**1. Install the plugin**
+1. Download the [release](https://github.com/Master0fFate/imagegen-mcp-universal/releases/latest) ZIP ending in `windows-x64`, `macos` (Apple Silicon and Intel), `linux-x64` or `linux-arm64`. Extract it to a permanent folder. On macOS and Linux, run `chmod +x imagegen-mcp-universal` there if needed.
+2. [Connect your client](#connect-a-client) using the absolute path to `imagegen-mcp-universal` (`imagegen-mcp-universal.exe` on Windows), with **no arguments**. Restart the client and ask it to call `list_backends`. An empty list is fine for `view_image`.
+3. For generation or editing, ask the client to call `open_setup`, or run `imagegen-mcp-universal setup` in a terminal. Add a [backend](#backends), then press **Test**. This creates a real image and may cost money on a hosted service.
 
-In Claude Code:
+Try: “Inspect the screenshot at `/work/site/home.png` and tell me which labels are hard to read.” Or: “Generate a wide photograph of a lighthouse at dusk and save it to `/work/site/public/hero.png`.”
 
-```
-/plugin marketplace add Master0fFate/imagegen-cc
-/plugin install imagegen-cc@imagegen-cc
-```
+## Connect a client
 
-Or from a terminal:
+The server uses stdin and stdout for MCP, not HTTP. Running the binary with no arguments in a terminal waits for protocol messages. The browser setup URL is not an MCP endpoint.
 
-```bash
-claude plugin marketplace add Master0fFate/imagegen-cc
-claude plugin install imagegen-cc@imagegen-cc
-```
+### JSON clients
 
-**2. Open the setup page**
+For clients with an `mcpServers` section, such as Cursor (`.cursor/mcp.json`), Claude Desktop or Gemini CLI, merge this entry into your configuration:
 
-```
-/imagegen-cc:setup
-```
-
-**3. Ask for a picture**
-
-```
-Make a hero image of a lighthouse at dusk for the landing page and save it in public/
+```json
+{
+  "mcpServers": {
+    "imagegen": {
+      "command": "/absolute/path/to/imagegen-mcp-universal",
+      "args": []
+    }
+  }
+}
 ```
 
-Works in the Claude Code CLI and in local sessions of the Claude desktop app (Code tab).
+On Windows, use a path such as `C:/Tools/imagegen-mcp-universal.exe`. For VS Code, use `.vscode/mcp.json` with `servers` instead of `mcpServers` and add `"type": "stdio"` alongside `command`.
 
-## Tutorial: your first picture
+### Codex
 
-Setup takes a few minutes plus the model download (7 to 18 GB, depending on the model).
+```sh
+codex mcp add imagegen -- /absolute/path/to/imagegen-mcp-universal
+```
 
-### 1. Open the setup page
+Alternatively, in [`~/.codex/config.toml`](https://developers.openai.com/codex/mcp/):
 
-Run `/imagegen-cc:setup` in Claude Code. A page opens in your browser. The **Overview** tab shows your graphics card, memory, free disk, and the best model for your card.
+```toml
+[mcp_servers.imagegen]
+command = "/absolute/path/to/imagegen-mcp-universal"
+tool_timeout_sec = 600
+```
 
-### 2. Install a local model
+### Claude Code
 
-Open **Local models**. The model marked **Best fit** suits your card. Pick a size (larger sizes look better and need more VRAM; sizes your card cannot run are switched off) and press **Install**.
+```sh
+claude mcp add --transport stdio imagegen -- /absolute/path/to/imagegen-mcp-universal
+```
 
-<p align="center">
-  <img src="docs/models.png" alt="Local models tab with size options and a VRAM meter for each model" width="100%">
-</p>
+For the optional bundled skills, install the plugin **instead** of adding the command:
 
-> **Already use ComfyUI?** Before installing, enter your ComfyUI `models` folder under **Existing files**. Files with the same name and size are used where they are, so nothing downloads twice.
+```sh
+claude plugin marketplace add Master0fFate/imagegen-mcp-universal
+claude plugin install imagegen-mcp-universal@imagegen-mcp-universal
+```
 
-The install downloads the engine for your GPU, the model files, and verifies every file against a pinned SHA-256 hash. Progress shows in the corner.
+Run `/imagegen-mcp-universal:setup` to configure a backend. Clients that support binary MCP bundles can also import the release `.mcpb` directly.
 
-### 3. Test it
+## Tools
 
-Open **Backends** and press **Test**. The plugin makes one small picture and shows it. When the picture appears, Claude can use the backend.
-
-<p align="center">
-  <img src="docs/backends.png" alt="Backends tab with local, ComfyUI and online backends, Test and Make default buttons" width="100%">
-</p>
-
-### 4. Ask Claude
-
-Back in Claude Code, describe what you need. Some ideas:
-
-| You say | Claude does |
+| Tool | Inputs and results |
 |---|---|
-| "Make a product photo of a white ceramic mug on a wooden table, save it in `assets/`" | Generates and copies the file into your project |
-| "Now make the mug matte black" | Edits the previous image with it as reference |
-| "Give me 4 variations of an app icon of a paper plane, 1024x1024" | Generates a batch |
-| "Use comfyui for this one" | Uses a named backend instead of the default |
+| `view_image` | `path` to a local PNG, JPEG or WebP. Returns original dimensions, format and a JPEG preview up to 1536 px on the long edge. |
+| `generate_image` | `prompt`, optional `width`, `height`, `count` (1–4), `backend` and `save_to`. Returns saved paths, timing, notes and previews up to 512 px. |
+| `edit_image` | `images` (main image first), `prompt`, optional `mask` and generation options. Editing, references and masks depend on the backend. |
+| `list_backends` | Configured backends, default, output directory and config path. |
+| `open_setup` | Opens a local dashboard and returns its temporary URL. |
 
-The first picture after a pause takes longer while the model loads. The engine then stays warm and stops after 10 idle minutes to free VRAM.
+`view_image` decodes the file locally. Your client must pass MCP image results to a vision-capable model for visual interpretation. Text-only clients can still use the metadata and generated file paths. The server does not run a captioning model.
+
+Use absolute paths accessible to the **server process**, especially in containers or remote workspaces. Relative paths resolve from its working directory, not necessarily your project. `save_to` accepts a folder ending in `/` or a filename. It makes an additional copy with the actual image extension and adds a suffix rather than overwriting a file.
 
 ## Backends
 
-A backend is where pictures are made. You can add several and pick a default.
+Choose a default in **Backends** or set `backend` on an individual request. Some backends accept `negative_prompt`, `seed`, `steps`, `guidance` or provider-specific fields in `params`.
 
-| Backend | Best for | Set up in |
-|---|---|---|
-| **Local** | Private, free, works offline after install | Local models |
-| **ComfyUI** | Your existing ComfyUI setup at its full speed | ComfyUI |
-| **Online service** | No GPU, or a specific hosted model | Online service |
+![Configured local, ComfyUI and online backends with test and default controls](docs/backends.png)
 
-**ComfyUI.** Press *Load model lists*, pick the Qwen-Image 2.1 files, and save. To use your own workflow, export it with *Workflow → Export (API)* and put `{{prompt}}` where the prompt text goes. Other placeholders: `{{negative_prompt}}`, `{{seed}}`, `{{width}}`, `{{height}}`, `{{steps}}`, `{{guidance}}`, `{{count}}`, `{{image}}`.
+### Local models
 
-**Online service.** Any endpoint that speaks the OpenAI images API (`/images/generations`, `/images/edits`). Enter the base address, the model name, and your key. Custom auth headers and extra request fields are under *Custom settings*.
+Open **Local models**, select a variant that fits your hardware and press **Install**. The server downloads [stable-diffusion.cpp](https://github.com/leejet/stable-diffusion.cpp) and model files with pinned checksums. To reuse files, point **Existing files** at your ComfyUI `models` directory first.
 
-## Local models
+![Local model sizes and VRAM requirements](docs/models.png)
 
-| Model | Sizes | Minimum VRAM | Edits | License |
-|---|---|:---:|:---:|---|
-| **Qwen-Image 2.1** | int8 18 GB · Q4 10.7 GB · Q3 9.7 GB | 20 · 12 · 8 GB | ✓ | Apache-2.0 |
-| **Qwen-Image 2.1 Turbo** | int8 18 GB | 20 GB | ✓ | Apache-2.0 |
-| **Z-Image Turbo** | Q8 11.2 GB · Q4 6.7 GB | 12 · 6 GB | | Apache-2.0 |
+| Model | Downloads | Minimum VRAM | Editing |
+|---|---|---|---|
+| Qwen-Image 2.1 | int8 18 GB · Q4 10.7 GB · Q3 9.7 GB | 20 · 12 · 8 GB | Yes |
+| Qwen-Image 2.1 Turbo | int8 18 GB | 20 GB | Yes |
+| Z-Image Turbo | Q8 11.2 GB · Q4 6.7 GB | 12 · 6 GB | No |
 
-The engine is chosen for your hardware and falls back automatically if the first choice does not start:
+Managed local inference is available on Windows x64, Linux x64 and Apple Silicon. Use ComfyUI or an image API on Linux arm64 and Intel Macs. Run `imagegen-mcp-universal hw` to see detected hardware and engine preferences. The first generation loads the model; allow several minutes in your client's tool timeout. The engine stops after 10 idle minutes by default.
 
-| GPU | Engine |
-|---|---|
-| NVIDIA on Windows | CUDA → Vulkan |
-| AMD | ROCm → Vulkan |
-| NVIDIA or Intel on Linux, Intel on Windows | Vulkan |
-| Apple Silicon | Metal |
-| No supported GPU | CPU |
+### ComfyUI
 
-Local models run on Windows x64, Linux x64 and Apple Silicon Macs. On other systems (Linux arm64, Intel Macs) use ComfyUI or an online service.
+Connect your running instance, load its model lists and select the Qwen-Image files, or import a workflow from **Workflow → Export (API)**. Use `{{prompt}}` for the positive prompt. Other placeholders: `{{negative_prompt}}`, `{{seed}}`, `{{width}}`, `{{height}}`, `{{steps}}`, `{{guidance}}`, `{{count}}`, `{{image}}`.
 
-## How it works
+### Image APIs
 
-```mermaid
-flowchart LR
-    A["You ask Claude<br>for a picture"] --> B["imagegen-cc<br>MCP server"]
-    B -->|local| C["stable-diffusion.cpp<br>on your GPU"]
-    B -->|comfyui| D["Your ComfyUI"]
-    B -->|online| E["OpenAI-compatible<br>image API"]
-    C --> F["Image saved,<br>preview to Claude"]
-    D --> F
-    E --> F
+Under **Online service**, enter the base URL (including `/v1` if required), model and key. The server appends `/images/generations` or `/images/edits`. Custom auth headers and request fields are under **Custom settings**. You can also configure a backend from a terminal:
+
+```sh
+imagegen-mcp-universal backend set studio openai https://example.com/v1 my-image-model
+imagegen-mcp-universal key set studio
 ```
 
-The plugin is a single native binary (Rust) that Claude Code starts as an MCP server. It exposes four tools:
+`key set` reads the key from stdin until EOF. Keep keys out of prompts and project configuration.
 
-| Tool | Purpose |
-|---|---|
-| `generate_image` | New image from a prompt |
-| `edit_image` | Edit images or use them as references |
-| `list_backends` | Configured backends and the output folder |
-| `open_setup` | Open the setup page |
+## Storage and privacy
 
-Full-size pictures are saved to `Pictures/imagegen-cc/YYYY-MM/`. Claude gets a small JPEG preview, so it can check its own work without filling its context.
+- Run `imagegen-mcp-universal paths` to see the active data, output, model, engine and log locations. New installations use the OS application data directory and `Pictures/imagegen-mcp-universal/YYYY-MM/` for images. Change the output folder in **Settings**.
+- Clients share settings by default. Set `IMAGEGEN_DATA` to an absolute data directory in both the client environment and terminal to select a profile. For independent key storage, also set a distinct `IMAGEGEN_KEYRING_SERVICE` per profile.
+- Saved keys use ChaCha20-Poly1305 with a master key in Windows Credential Manager, macOS Keychain or Secret Service. Without a password store, `secrets.json` contains plaintext keys. Keep the data folder private. `IMAGEGEN_API_KEY` overrides stored keys for **all** image API backends with authentication enabled; prefer per-backend keys.
+- The setup page binds to `127.0.0.1`. Keep its tokenized URL private. Use `setup --no-open` to print it without launching a browser.
+- Approve file access only for images you intend to share. Previews go to your MCP client and may reach its model provider. Generation prompts and edit inputs go to the selected backend. Model and engine installation can contact Hugging Face, GitHub and AMD.
+- To disconnect, remove the MCP entry or plugin from your client. To delete shared server data, close other clients and use **Settings → Clear server data** first. Keep pictures and externally managed models outside the server's data directory.
 
-## Privacy
+## Build from source
 
-- **Plugin data** (engine, downloaded models, settings) lives in `~/.claude/plugins/data/` and is deleted when the plugin is uninstalled.
-- **API keys** are encrypted (ChaCha20-Poly1305) with a key held in the system password store: Windows Credential Manager, macOS Keychain or Secret Service. Without a password store, keys are kept in a file only your user can read. Keys never appear in Claude's conversation.
-- **The setup page** listens on `127.0.0.1` only and needs a random token on every request.
-- **Network.** The plugin talks only to the backends you configure, Hugging Face (model downloads), GitHub (engine downloads) and AMD's package index (ROCm runtime files for AMD GPUs).
-- **Your files.** `edit_image` accepts only real image files, and the plugin never overwrites an existing file.
+Use stable Rust for the server and Node.js 22.15+ for packaging and smoke checks.
 
-## Troubleshooting
-
-<details>
-<summary><b>Claude says no image backend is configured</b></summary>
-
-Run `/imagegen-cc:setup` and install a model or connect a service, then press **Test** under Backends.
-</details>
-
-<details>
-<summary><b>The first picture is slow</b></summary>
-
-The first request after a pause loads the model into VRAM. Later requests reuse it. The engine stops after 10 idle minutes to free memory for other programs.
-</details>
-
-<details>
-<summary><b>Local generation on an AMD GPU is slower than my ComfyUI</b></summary>
-
-ComfyUI with PyTorch ROCm can be faster on some AMD cards. Connect it under **ComfyUI** and make it the default, or ask Claude to "use comfyui".
-</details>
-
-<details>
-<summary><b>"Model file is missing"</b></summary>
-
-A linked file was moved or deleted. Open the setup page, remove the backend, and install the model again.
-</details>
-
-<details>
-<summary><b>Where are the logs?</b></summary>
-
-The engine log is in the plugin data folder under `logs/engine.log`. The **Settings** tab of the setup page shows the folder.
-</details>
-
-<details>
-<summary><b>How do I remove everything?</b></summary>
-
-Open **Settings → Remove everything** in the setup page. It stops the engine, deletes downloaded models, the engine and saved keys, and uninstalls the plugin. Your own model files and your pictures are kept.
-</details>
-
-## Building from source
-
-Requires Rust (stable) and Node.js 22.
-
-```bash
-cargo build --release
+```sh
+cargo build --release --locked
 node scripts/check.mjs
+node scripts/smoke.mjs
 node scripts/pack.mjs
-node scripts/smoke.mjs --mcpb dist/release/imagegen-cc.mcpb
+node scripts/smoke.mjs --mcpb dist/release/imagegen-mcp-universal.mcpb
 ```
 
-`pack.mjs` writes an installable plugin and a local marketplace to `dist/`:
+The executable is in `target/release/`. Packaging writes standalone ZIPs and an MCP bundle to `dist/release/`, plus a local plugin marketplace in `dist/`. CI combines builds across platforms, including both macOS architectures. Run `imagegen-mcp-universal --help` for CLI commands.
 
-```bash
-claude plugin marketplace add ./dist
-claude plugin install imagegen-cc@imagegen-cc-local
-```
+## Credits and license
 
-| Path | Contents |
-|---|---|
-| `src/` | MCP server, setup page server, engine manager, downloader |
-| `web/` | Setup page (embedded into the binary) |
-| `plugin/` | Plugin manifest and skills |
-| `resources/catalog.json` | Models and engines with pinned sizes and SHA-256 hashes, regenerated by `scripts/catalog.mjs` |
-| `scripts/` | Packaging, checks and the cross-platform smoke test |
-
-CI builds Windows, Linux (x64 and arm64) and a universal macOS binary, then runs the smoke test on each platform.
-
-## Credits
-
-- [stable-diffusion.cpp](https://github.com/leejet/stable-diffusion.cpp) for local inference
-- [Qwen-Image](https://huggingface.co/Qwen) and [Z-Image](https://huggingface.co/Tongyi-MAI) model families
-- [Geist](https://github.com/vercel/geist-font) typeface, under the [SIL Open Font License 1.1](web/OFL.txt)
-
-## License
-
-[MIT](LICENSE)
+[stable-diffusion.cpp](https://github.com/leejet/stable-diffusion.cpp), [Qwen-Image](https://huggingface.co/Qwen), [Z-Image](https://huggingface.co/Tongyi-MAI) and [Geist](https://github.com/vercel/geist-font) ([SIL Open Font License](web/OFL.txt)). The server is [MIT licensed](LICENSE).

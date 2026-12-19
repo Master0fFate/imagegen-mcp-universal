@@ -28,19 +28,20 @@ function launchSpec() {
     const m = JSON.parse(readFileSync(join(dir, "manifest.json"), "utf8"));
     const base = m.server.mcp_config;
     const o = (base.platform_overrides ?? {})[process.platform] ?? {};
-    const sub = (s) => s.replaceAll("${__dirname}", dir).replaceAll("${CLAUDE_PLUGIN_DATA}", join(tmp, "data"));
+    const sub = (s) => s.replaceAll("${__dirname}", dir);
     let command = sub(o.command ?? base.command);
     if (process.platform === "win32" && !command.endsWith(".exe") && !existsSync(command)) command += ".exe";
     const env = Object.fromEntries(Object.entries({ ...(base.env ?? {}), ...(o.env ?? {}) }).map(([k, v]) => [k, sub(v)]));
     ok("manifest lists this platform", m.compatibility.platforms.includes(process.platform), m.compatibility.platforms.join(","));
     return { command, args: (o.args ?? base.args ?? []).map(sub), env };
   }
-  const exe = binArg >= 0 ? resolve(args[binArg + 1]) : join(root, "target/release", process.platform === "win32" ? "imagegen-cc.exe" : "imagegen-cc");
+  const exe = binArg >= 0 ? resolve(args[binArg + 1]) : join(root, "target/release", process.platform === "win32" ? "imagegen-mcp-universal.exe" : "imagegen-mcp-universal");
   return { command: exe, args: [], env: {} };
 }
 
 const spec = launchSpec();
-const env = { ...process.env, ...spec.env, IMAGEGEN_CC_DATA: join(tmp, "data"), IMAGEGEN_CC_KEYRING_SERVICE: `imagegen-cc-smoke-${process.pid}` };
+const env = { ...process.env, ...spec.env, IMAGEGEN_DATA: join(tmp, "data"), IMAGEGEN_KEYRING_SERVICE: `imagegen-mcp-smoke-${process.pid}` };
+delete env.IMAGEGEN_API_KEY;
 delete env.IMAGEGEN_CC_API_KEY;
 const cli = (a, input) => spawnSync(spec.command, [...spec.args, ...a], { env, input, encoding: "utf8" });
 
@@ -103,7 +104,7 @@ const init = await Promise.race([send("initialize", { protocolVersion: "2025-06-
 ok("mcp initialize", init?.result?.capabilities?.tools, `${Date.now() - t0} ms`);
 p.stdin.write(JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" }) + "\n");
 const tools = (await send("tools/list", {})).result.tools.map((t) => t.name).sort();
-ok("mcp tools", ["edit_image", "generate_image", "list_backends", "open_setup"].every((t) => tools.includes(t)), tools.join(","));
+ok("mcp tools", ["edit_image", "generate_image", "list_backends", "open_setup", "view_image"].every((t) => tools.includes(t)), tools.join(","));
 const gen = (await send("tools/call", { name: "generate_image", arguments: { prompt: "smoke test", save_to: join(tmp, "copy") + "/" } })).result;
 const text = gen.content.find((c) => c.type === "text")?.text ?? "";
 ok("mcp generate_image", !gen.isError && gen.content.some((c) => c.type === "image"), text.slice(0, 120));

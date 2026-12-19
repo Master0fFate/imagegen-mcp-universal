@@ -1173,8 +1173,8 @@ dependencies = [
 ]
 
 [[package]]
-name = "imagegen-cc"
-version = "0.1.1"
+name = "imagegen-mcp-universal"
+version = "0.2.0"
 dependencies = [
  "aws-lc-rs",
  "axum",

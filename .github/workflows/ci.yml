@@ -40,19 +40,19 @@ jobs:
         include:
           - os: windows-latest
             target: x86_64-pc-windows-msvc
-            bin: imagegen-cc.exe
+            bin: imagegen-mcp-universal.exe
           - os: ubuntu-latest
             target: x86_64-unknown-linux-musl
-            bin: imagegen-cc
+            bin: imagegen-mcp-universal
           - os: ubuntu-24.04-arm
             target: aarch64-unknown-linux-musl
-            bin: imagegen-cc
+            bin: imagegen-mcp-universal
           - os: macos-latest
             target: aarch64-apple-darwin
-            bin: imagegen-cc
+            bin: imagegen-mcp-universal
           - os: macos-latest
             target: x86_64-apple-darwin
-            bin: imagegen-cc
+            bin: imagegen-mcp-universal
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -88,13 +88,15 @@ jobs:
             mkdir -p target/$t/release && cp artifacts/bin-$t/* target/$t/release/
           done
           mkdir -p target/universal-apple-darwin/release
-          lipo -create artifacts/bin-aarch64-apple-darwin/imagegen-cc artifacts/bin-x86_64-apple-darwin/imagegen-cc -output target/universal-apple-darwin/release/imagegen-cc
-          codesign --force --sign - target/universal-apple-darwin/release/imagegen-cc
-          lipo -info target/universal-apple-darwin/release/imagegen-cc
+          bin=imagegen-mcp-universal
+          output=target/universal-apple-darwin/release/$bin
+          lipo -create artifacts/bin-aarch64-apple-darwin/$bin artifacts/bin-x86_64-apple-darwin/$bin -output "$output"
+          codesign --force --sign - "$output"
+          lipo -info "$output"
       - run: node scripts/pack.mjs
         env:
           MCPB_URL: ${{ inputs.mcpb_url }}
-      - run: npx -y @anthropic-ai/claude-code plugin validate dist/imagegen-cc
+      - run: npx -y @anthropic-ai/claude-code plugin validate dist/imagegen-mcp-universal
       - uses: actions/upload-artifact@v4
         with:
           name: dist
@@ -126,17 +128,17 @@ jobs:
         run: |
           eval "$(dbus-launch --sh-syntax)"
           echo -n "ci" | gnome-keyring-daemon --unlock --components=secrets >/dev/null
-          node scripts/smoke.mjs --mcpb dist/release/imagegen-cc.mcpb
+          node scripts/smoke.mjs --mcpb dist/release/imagegen-mcp-universal.mcpb
       - name: Smoke test without keychain (Linux headless fallback)
         if: runner.os == 'Linux'
-        run: env -u DBUS_SESSION_BUS_ADDRESS XDG_RUNTIME_DIR="$(mktemp -d)" node scripts/smoke.mjs --mcpb dist/release/imagegen-cc.mcpb
+        run: env -u DBUS_SESSION_BUS_ADDRESS XDG_RUNTIME_DIR="$(mktemp -d)" node scripts/smoke.mjs --mcpb dist/release/imagegen-mcp-universal.mcpb
       - name: Smoke test
         if: runner.os != 'Linux'
-        run: node scripts/smoke.mjs --mcpb dist/release/imagegen-cc.mcpb
+        run: node scripts/smoke.mjs --mcpb dist/release/imagegen-mcp-universal.mcpb
       - name: Intel slice of the universal binary (Rosetta)
         if: runner.os == 'macOS'
         run: |
-          mkdir -p /tmp/b && tar -xf dist/release/imagegen-cc.mcpb -C /tmp/b
-          lipo -archs /tmp/b/server/imagegen-cc
+          mkdir -p /tmp/b && tar -xf dist/release/imagegen-mcp-universal.mcpb -C /tmp/b
+          lipo -archs /tmp/b/server/imagegen-mcp-universal
           softwareupdate --install-rosetta --agree-to-license >/dev/null 2>&1 || true
-          arch -x86_64 /tmp/b/server/imagegen-cc hw
+          arch -x86_64 /tmp/b/server/imagegen-mcp-universal hw

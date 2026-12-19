@@ -50,7 +50,7 @@ const recipes = [
 ];
 
 async function json(url) {
-  const r = await fetch(url, { headers: { "user-agent": "imagegen-cc-catalog" } });
+  const r = await fetch(url, { headers: { "user-agent": "imagegen-mcp-universal-catalog" } });
   if (!r.ok) throw new Error(`${url}: ${r.status}`);
   return r.json();
 }

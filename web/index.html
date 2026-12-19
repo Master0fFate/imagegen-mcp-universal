@@ -251,7 +251,7 @@ details .form{margin-top:16px}
 <body>
 <header class="top">
   <div class="bar wrap">
-    <a class="brand" href="#overview">imagegen-cc</a>
+    <a class="brand" href="#overview">ImageGen MCP</a>
     <span class="slash">/</span>
     <span class="crumb" id="crumb-gpu">This PC</span>
     <span class="chip mono" id="top-ver">v–</span>
@@ -274,7 +274,7 @@ details .form{margin-top:16px}
     <a class="btn accent" id="head-act" hidden></a>
   </div>
 
-  <section class="view" id="overview" data-title="Overview" data-sub="This PC, the models it can run, and what Claude made" data-act="#models" data-act-label="Install a model">
+  <section class="view" id="overview" data-title="Overview" data-sub="This PC, compatible models and recent pictures" data-act="#models" data-act-label="Install a model">
     <div class="card pc">
       <div class="pc-main">
         <div class="cookie"><svg viewBox="0 0 200 200" aria-hidden="true"><path id="cookie-path"/></svg><div class="cookie-in"><span class="big" id="vram">–</span><span>GB VRAM</span></div></div>
@@ -302,11 +302,11 @@ details .form{margin-top:16px}
     <div class="card" id="shots" aria-label="Recent pictures">
       <div class="card-h"><h2>Recent pictures</h2><span class="faint small">Newest first</span></div>
       <div class="thumbs" id="strip"></div>
-      <p class="empty-in" id="shots-empty">No pictures yet. Once a backend works, ask Claude for an image.</p>
+      <p class="empty-in" id="shots-empty">No pictures yet. Connect a backend, then ask your assistant for an image.</p>
     </div>
   </section>
 
-  <section class="view" id="backends" data-title="Backends" data-sub="Claude uses the default unless you name another. Online tests can cost money." hidden>
+  <section class="view" id="backends" data-title="Backends" data-sub="Your assistant uses the default unless you name another. Online tests can cost money." hidden>
     <div class="card" id="blist"></div>
   </section>
 
@@ -356,7 +356,7 @@ details .form{margin-top:16px}
         <div class="card-f"><span>Key goes to your system password store</span><button class="btn sm" type="submit">Save service</button></div>
       </form>
       <aside class="aside">
-        <div><h3>Key stays private</h3><p>It never appears in Claude's conversation.</p></div>
+        <div><h3>Key stays private</h3><p>Enter it here, not in chat.</p></div>
         <div><h3>Two protocols</h3><p>OpenAI images API, or a stable-diffusion.cpp server.</p></div>
         <div><h3>Tests cost money</h3><p>Test makes one real image on the service.</p></div>
       </aside>
@@ -399,7 +399,7 @@ details .form{margin-top:16px}
     <form class="card" id="f-out">
       <div class="card-b">
         <h2>Output folder</h2>
-        <p>Pictures are saved outside the plugin folder, so removing the plugin never deletes them.</p>
+        <p>Choose a folder outside the server data directory to keep pictures separate from downloads.</p>
         <div class="field" style="margin-top:20px"><label for="s-out">Save pictures to</label><input type="text" id="s-out" spellcheck="false"></div>
       </div>
       <div class="card-f"><span>Empty means the default Pictures folder</span><button class="btn sm" type="submit">Save</button></div>
@@ -416,18 +416,18 @@ details .form{margin-top:16px}
       <div class="card-h"><h2>Storage</h2></div>
       <dl class="rows kv">
         <div><dt>Pictures</dt><dd class="mono" id="p-out">–</dd></div>
-        <div><dt>Plugin data</dt><dd class="mono" id="p-data">–</dd></div>
+        <div><dt>Server data</dt><dd class="mono" id="p-data">–</dd></div>
         <div><dt>Version</dt><dd class="mono" id="p-ver">–</dd></div>
         <div><dt>Licenses</dt><dd>Models Apache-2.0 unless noted</dd></div>
       </dl>
     </div>
     <form class="card danger-card" id="f-un">
       <div class="card-b">
-        <h2>Remove everything</h2>
-        <p>Stops the engine, deletes downloaded models, the engine and saved keys, then removes the plugin from Claude Code. Your own model files and your pictures stay.</p>
+        <h2>Clear server data</h2>
+        <p>Stops this engine and deletes downloaded models, engines, settings and saved keys for every client sharing this data folder. Close other clients first. External files are not removed.</p>
         <div class="field" style="margin-top:20px"><label for="u-confirm">Type uninstall to confirm</label><input type="text" id="u-confirm" autocomplete="off"></div>
       </div>
-      <div class="card-f"><span>This cannot be undone</span><button class="btn danger sm" type="submit">Remove imagegen-cc</button></div>
+      <div class="card-f"><span>This cannot be undone</span><button class="btn danger sm" type="submit">Clear server data</button></div>
     </form>
   </section>
 </main>
@@ -497,7 +497,7 @@ async function follow(id,title){
 function fail(e){show("Error",[String(e.message||e)],true)}
 const what=b=>b.kind==="local"?`${esc(b.recipe)} (${esc(b.variant)}) on the ${esc(b.engine)} engine`:b.kind==="comfyui"?`ComfyUI at ${esc(b.base_url)}`:`${esc(b.base_url)}${b.model?", model "+esc(b.model):""}. Key: ${b.api_key==="none"?"none":"saved"}`;
 const kind=b=>`<span class="kind">${esc(KIND[b.kind]||b.kind)}</span>`;
-const empty=`<div class="empty"><h3>No backends yet</h3><p>Pick one way for Claude to make pictures: a model on this PC, an online service, or your ComfyUI.</p><div class="btns"><a class="btn accent sm" href="#models">Install local model</a><a class="btn ghost sm" href="#api">Connect service</a><a class="btn ghost sm" href="#comfy">Connect ComfyUI</a></div></div>`;
+const empty=`<div class="empty"><h3>No backends yet</h3><p>Pick a way to make pictures: a model on this PC, an online service, or your ComfyUI.</p><div class="btns"><a class="btn accent sm" href="#models">Install local model</a><a class="btn ghost sm" href="#api">Connect service</a><a class="btn ghost sm" href="#comfy">Connect ComfyUI</a></div></div>`;
 function renderMachine(){
   const g=S.hw.gpus.find(x=>x.vendor!=="other");
   $("#gpu").textContent=g?g.name:"No supported graphics card";
@@ -556,7 +556,7 @@ function renderBackends(){
 }
 async function test(name,btn){
   if(busy)return;btn.disabled=true;
-  try{const j=await api("/api/test",{name});const r=await follow(j.job,"Making a test picture with "+name);const box=$("#t-"+CSS.escape(name));box.hidden=false;box.querySelector("img").src=r.image;box.querySelector(".muted").textContent=`Made in ${(r.ms/1000).toFixed(1)} s. Claude can now use ${name}.`}
+  try{const j=await api("/api/test",{name});const r=await follow(j.job,"Making a test picture with "+name);const box=$("#t-"+CSS.escape(name));box.hidden=false;box.querySelector("img").src=r.image;box.querySelector(".muted").textContent=`Made in ${(r.ms/1000).toFixed(1)} s. ${name} is ready.`}
   catch(e){}finally{btn.disabled=false}
 }
 async function install(id){
@@ -568,17 +568,17 @@ async function install(id){
   try{const j=await api("/api/local",{name,recipe:id,variant:v,search:search?[search]:[],links});const r=await follow(j.job,"Installing "+id);show(r.message,["Next: press Test in Backends."]);await load();location.hash="#backends"}
   catch(e){}
 }
-$("#f-api").onsubmit=async e=>{e.preventDefault();try{const r=await api("/api/api",{name:$("#a-name").value,base_url:$("#a-url").value,model:$("#a-model").value,key:$("#a-key").value,auth_header:$("#a-header").value,auth_prefix:$("#a-prefix").value,kind:$("#a-kind").value,extra:$("#a-extra").value});$("#a-key").value="";show("Service saved",[r.key_store?"Key saved in the "+(r.key_store==="keychain"?"system password store":"plugin folder (no password store on this system)"):"No key saved."]);await load()}catch(x){fail(x)}};
+$("#f-api").onsubmit=async e=>{e.preventDefault();try{const r=await api("/api/api",{name:$("#a-name").value,base_url:$("#a-url").value,model:$("#a-model").value,key:$("#a-key").value,auth_header:$("#a-header").value,auth_prefix:$("#a-prefix").value,kind:$("#a-kind").value,extra:$("#a-extra").value});$("#a-key").value="";show("Service saved",[r.key_store?"Key saved in the "+(r.key_store==="keychain"?"system password store":"server data folder (no password store on this system)"):"No key saved."]);await load()}catch(x){fail(x)}};
 $("#c-load").onclick=async()=>{try{const r=await api("/api/comfyui/models?url="+encodeURIComponent($("#c-url").value));const fill=(id,list,want)=>{$(id).innerHTML=list.map(x=>`<option ${want&&want.test(x)?"selected":""}>${esc(x)}</option>`).join("")};fill("#c-unet",r.unet,/qwen_image_2\.1(?!.*turbo)/i);fill("#c-clip",r.clip,/qwen3vl/i);fill("#c-vae",r.vae,/qwen_image_2\.1_vae/i);$("#c-picks").hidden=false;show(r.qwen21?"ComfyUI found with Qwen-Image 2.1 support":"ComfyUI found, but Qwen-Image 2.1 nodes are missing. Use your own workflow file",[])}catch(x){fail(x)}};
 $("#f-comfy").onsubmit=async e=>{e.preventDefault();const wf=$("#c-wf").value.trim();try{await api("/api/comfyui",{name:$("#c-name").value,base_url:$("#c-url").value,workflow_path:wf||null,unet:wf?null:$("#c-unet").value||null,clip:wf?null:$("#c-clip").value||null,vae:wf?null:$("#c-vae").value||null,steps:+$("#c-steps").value||30,guidance:+$("#c-cfg").value||3.5});show("ComfyUI saved",["Press Test in Backends."]);await load();location.hash="#backends"}catch(x){fail(x)}};
 $("#f-out").onsubmit=async e=>{e.preventDefault();try{const r=await api("/api/settings",{output_dir:$("#s-out").value});show("Folder saved",[r.output_dir]);await load()}catch(x){fail(x)}};
 $("#f-hf").onsubmit=async e=>{e.preventDefault();try{await api("/api/hf-token",{token:$("#s-hf").value});$("#s-hf").value="";show("Token saved",[]);await load()}catch(x){fail(x)}};
-$("#f-un").onsubmit=async e=>{e.preventDefault();if($("#u-confirm").value.trim()!=="uninstall"){fail("Type uninstall to confirm");return}try{const r=await api("/api/uninstall",{},{"x-confirm":"uninstall"});document.body.innerHTML=`<main class="done"><h1>Removed</h1><p>${r.plugin_uninstall_started?"Claude Code is removing the plugin. You can close this tab.":"Data deleted. Run /plugin in Claude Code to remove the plugin."}</p></main>`}catch(x){fail(x)}};
+$("#f-un").onsubmit=async e=>{e.preventDefault();if($("#u-confirm").value.trim()!=="uninstall"){fail("Type uninstall to confirm");return}try{await api("/api/uninstall",{},{"x-confirm":"uninstall"});document.body.innerHTML=`<main class="done"><h1>Server data cleared</h1><p>To disconnect ImageGen, remove its MCP entry or plugin from each client.</p></main>`}catch(x){fail(x)}};
 const title=f=>f.split("/").pop().replace(/^\d+-\d+-/,"").replace(/\.\w+$/,"").replace(/-/g," ");
 const src=f=>`/api/img?t=${encodeURIComponent(T)}&f=${encodeURIComponent(f)}`;
-async function shots(){try{const r=await api("/api/recent");$("#strip").innerHTML=r.files.map(f=>`<a href="${src(f)}" target="_blank" rel="noopener" title="${esc(title(f))}"><img loading="lazy" alt="Picture made by Claude: ${esc(title(f))}" src="${src(f)}"></a>`).join("");$("#strip").hidden=!r.files.length;$("#shots-empty").hidden=!!r.files.length}catch(e){}}
+async function shots(){try{const r=await api("/api/recent");$("#strip").innerHTML=r.files.map(f=>`<a href="${src(f)}" target="_blank" rel="noopener" title="${esc(title(f))}"><img loading="lazy" alt="Generated picture: ${esc(title(f))}" src="${src(f)}"></a>`).join("");$("#strip").hidden=!r.files.length;$("#shots-empty").hidden=!!r.files.length}catch(e){}}
 async function load(){shots();S=await api("/api/state");renderMachine();renderOverview();renderRecipes();renderBackends();$("#s-out").value=S.output_dir||"";$("#p-out").textContent=S.output_dir;$("#p-data").textContent=S.data_dir;$("#p-ver").textContent=S.version;$("#top-ver").textContent="v"+S.version;$("#hf-state").textContent=S.hf_token?"Saved.":"Not set."}
-load().catch(e=>{$("#status").textContent="Cannot reach the plugin";$("#status").dataset.state="err";fail(e)});
+load().catch(e=>{$("#status").textContent="Cannot reach the server";$("#status").dataset.state="err";fail(e)});
 </script>
 </body>
 </html>

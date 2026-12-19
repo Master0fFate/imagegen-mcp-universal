@@ -1,15 +1,15 @@
 {
-  "name": "imagegen-cc",
-  "description": "Image generation for Claude Code with local models, ComfyUI or image APIs",
+  "name": "imagegen-mcp-universal",
+  "description": "View, generate and edit images with MCP",
   "owner": {
     "name": "Master0fFate",
     "url": "https://github.com/Master0fFate"
   },
   "plugins": [
     {
-      "name": "imagegen-cc",
+      "name": "imagegen-mcp-universal",
       "source": "./plugin",
-      "description": "Image generation and editing for Claude Code, with local models or any OpenAI-compatible image API"
+      "description": "Local image previews, generation and editing with local models, ComfyUI or image APIs"
     }
   ]
 }

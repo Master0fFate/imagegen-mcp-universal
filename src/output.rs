@@ -81,11 +81,11 @@ pub fn save(root: &Path, prompt: &str, images: &[Vec<u8>]) -> std::io::Result<Ve
         .collect()
 }
 
-pub fn copy_to(target: &str, files: &[PathBuf]) -> std::io::Result<Vec<PathBuf>> {
+pub fn copy_to(target: &str, files: &[PathBuf], images: &[Vec<u8>]) -> std::io::Result<Vec<PathBuf>> {
     let t = PathBuf::from(target);
     let as_dir = target.ends_with('/') || target.ends_with('\\') || t.is_dir() || t.extension().is_none();
     let mut out = Vec::with_capacity(files.len());
-    for (i, f) in files.iter().enumerate() {
+    for (i, (f, bytes)) in files.iter().zip(images).enumerate() {
         let ext = f.extension().and_then(|e| e.to_str()).unwrap_or("png");
         let dest = if as_dir {
             t.join(f.file_name().unwrap_or_default())
@@ -97,25 +97,28 @@ pub fn copy_to(target: &str, files: &[PathBuf]) -> std::io::Result<Vec<PathBuf>>
         };
         let dir = dest.parent().filter(|p| !p.as_os_str().is_empty()).map_or_else(|| PathBuf::from("."), Path::to_path_buf);
         std::fs::create_dir_all(&dir)?;
-        let stem = dest.file_stem().and_then(|s| s.to_str()).unwrap_or("image").to_owned();
-        let ext = dest.extension().and_then(|e| e.to_str()).unwrap_or(ext).to_owned();
-        let bytes = std::fs::read(f)?;
-        let written = create_unique(&dir, &stem, &ext, &bytes)?;
+        let stem = dest.file_stem().and_then(|s| s.to_str()).unwrap_or("image");
+        let written = create_unique(&dir, stem, ext, bytes)?;
         out.push(std::path::absolute(&written).unwrap_or(written));
     }
     Ok(out)
 }
 
-pub fn preview(bytes: &[u8]) -> Option<String> {
-    let img = image::load_from_memory(bytes).ok()?;
-    let small = if img.width() > PREVIEW_MAX || img.height() > PREVIEW_MAX {
-        img.thumbnail(PREVIEW_MAX, PREVIEW_MAX)
+pub struct Preview {
+    pub width: u32,
+    pub height: u32,
+    pub jpeg: String,
+}
+
+pub fn preview(bytes: &[u8], max_edge: u32) -> Result<Preview, image::ImageError> {
+    let img = image::load_from_memory(bytes)?;
+    let (width, height) = (img.width(), img.height());
+    let small = if width > max_edge || height > max_edge {
+        img.thumbnail(max_edge, max_edge)
     } else {
         img
     };
     let mut buf = Vec::with_capacity(64 * 1024);
-    image::codecs::jpeg::JpegEncoder::new_with_quality(&mut buf, 80)
-        .encode_image(&small.to_rgb8())
-        .ok()?;
-    Some(base64::engine::general_purpose::STANDARD.encode(buf))
+    image::codecs::jpeg::JpegEncoder::new_with_quality(&mut buf, 80).encode_image(&small.into_rgb8())?;
+    Ok(Preview { width, height, jpeg: base64::engine::general_purpose::STANDARD.encode(buf) })
 }

@@ -5,16 +5,21 @@ fn env_dir(key: &str) -> Option<PathBuf> {
 }
 
 pub fn data_dir() -> PathBuf {
-    env_dir("CLAUDE_PLUGIN_DATA")
+    env_dir("IMAGEGEN_DATA")
         .or_else(|| env_dir("IMAGEGEN_CC_DATA"))
-        .unwrap_or_else(|| dirs::data_dir().unwrap_or_else(std::env::temp_dir).join("imagegen-cc"))
+        .or_else(|| env_dir("CLAUDE_PLUGIN_DATA").filter(|p| p.file_name().is_some_and(|s| s.to_string_lossy().starts_with("imagegen-cc")) && p.is_dir()))
+        .unwrap_or_else(|| {
+            let root = dirs::data_dir().unwrap_or_else(std::env::temp_dir);
+            let legacy = root.join("imagegen-cc");
+            if legacy.is_dir() { legacy } else { root.join(env!("CARGO_PKG_NAME")) }
+        })
 }
 
 pub fn default_output_dir() -> PathBuf {
     dirs::picture_dir()
         .or_else(dirs::home_dir)
         .unwrap_or_else(std::env::temp_dir)
-        .join("imagegen-cc")
+        .join(env!("CARGO_PKG_NAME"))
 }
 
 pub fn write_atomic(path: &std::path::Path, bytes: &[u8]) -> std::io::Result<()> {

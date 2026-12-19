@@ -1,9 +1,10 @@
 [package]
-name = "imagegen-cc"
-version = "0.1.1"
+name = "imagegen-mcp-universal"
+version = "0.2.0"
+description = "Local image previews, generation and editing over MCP stdio"
 edition = "2024"
 license = "MIT"
-repository = "https://github.com/Master0fFate/imagegen-cc"
+repository = "https://github.com/Master0fFate/imagegen-mcp-universal"
 
 [dependencies]
 aws-lc-rs = "1.18"
